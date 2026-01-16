@@ -11,7 +11,6 @@ interface DateFilterProps {
 const DATE_PRESETS = [
   { id: 'today', name: 'Hari Ini' },
   { id: '7days', name: '7 Hari Terakhir' },
-  { id: '30days', name: '30 Hari Terakhir' },
   { id: 'custom', name: 'Rentang Kustom' }
 ];
 

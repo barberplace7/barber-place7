@@ -26,7 +26,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       branchName: branch?.name || 'Unknown Branch',
-      kasirName: kasir?.name || 'Unknown Kasir'
+      kasirName: kasir?.name || 'Unknown Kasir',
+      cabangId: payload.cabangId as string
     });
   } catch (error) {
     console.error('Session info error:', error);

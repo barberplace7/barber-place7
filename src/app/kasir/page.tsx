@@ -2,6 +2,7 @@
 import KasirSidebar from './components/KasirSidebar';
 import TransactionsTab from './tabs/TransactionsTab';
 import HistoryTab from './tabs/HistoryTab';
+import CapsterTransactionsTab from './tabs/CapsterTransactionsTab';
 import Toast from '@/components/shared/Toast';
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert';
 import ManualTransactionGuide from './components/ManualTransactionGuide';
@@ -54,6 +55,7 @@ export default function KasirDashboard() {
           <div className="bg-white rounded-lg shadow-md p-3 sm:p-4 lg:p-6 border border-gray-300">
             {state.activeTab === 'transactions' && <TransactionsTab state={state} />}
             {state.activeTab === 'history' && <HistoryTab state={state} />}
+            {state.activeTab === 'capster-transactions' && <CapsterTransactionsTab state={state} />}
           </div>
         </div>
       </div>
