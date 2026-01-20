@@ -48,35 +48,120 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { advanceId, amount, deductedBy, deductedByName } = await request.json();
+    const { staffId, amount, deductedBy, deductedByName, payrollReference, periodStartDate, periodEndDate } = await request.json();
 
-    if (!advanceId || !amount || !deductedBy || !deductedByName) {
+    if (!staffId || !amount || !deductedBy || !deductedByName) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const advance = await prisma.staffAdvance.findUnique({ where: { id: advanceId } });
-    if (!advance) {
-      return NextResponse.json({ error: 'Advance not found' }, { status: 404 });
+    // Validate amount parameter
+    const deductAmount = parseInt(amount, 10);
+    if (isNaN(deductAmount) || deductAmount <= 0) {
+      return NextResponse.json({ error: 'Invalid amount: must be a positive number' }, { status: 400 });
     }
 
-    const deductAmount = parseInt(amount);
-    if (deductAmount > advance.remainingAmount) {
-      return NextResponse.json({ error: 'Amount exceeds remaining balance' }, { status: 400 });
+    // Check for duplicate payroll reference
+    if (payrollReference) {
+      const existingDeduction = await prisma.advanceDeduction.findFirst({
+        where: {
+          advance: { staffId },
+          payrollReference
+        }
+      });
+      
+      if (existingDeduction) {
+        return NextResponse.json({ 
+          error: 'Period already processed', 
+          code: 'DUPLICATE_PERIOD',
+          details: { createdAt: existingDeduction.createdAt }
+        }, { status: 409 });
+      }
     }
 
-    await prisma.$transaction([
-      prisma.advanceDeduction.create({
-        data: { advanceId, amount: deductAmount, deductedBy, deductedByName }
-      }),
-      prisma.staffAdvance.update({
-        where: { id: advanceId },
-        data: { remainingAmount: advance.remainingAmount - deductAmount }
-      })
-    ]);
+    // Use atomic transaction for cascade deduction
+    const result = await prisma.$transaction(async (tx) => {
+      // Get all advances with remaining amount, ordered by creation date (FIFO)
+      const advances = await tx.staffAdvance.findMany({
+        where: { 
+          staffId,
+          remainingAmount: { gt: 0 }
+        },
+        orderBy: { createdAt: 'asc' }
+      });
+      
+      if (advances.length === 0) {
+        throw new Error('No advances found with remaining amount');
+      }
 
-    return NextResponse.json({ message: 'Deduction successful' });
-  } catch (error) {
+      const totalAvailable = advances.reduce((sum, adv) => sum + adv.remainingAmount, 0);
+      
+      if (deductAmount > totalAvailable) {
+        throw new Error(`Insufficient balance. Available: ${totalAvailable}, Requested: ${deductAmount}`);
+      }
+
+      let remainingToDeduct = deductAmount;
+      const deductions = [];
+      const updatedAdvances = [];
+
+      // Process each advance in FIFO order
+      for (const advance of advances) {
+        if (remainingToDeduct <= 0) break;
+        
+        const deductFromThis = Math.min(remainingToDeduct, advance.remainingAmount);
+        
+        // Create deduction record
+        const deduction = await tx.advanceDeduction.create({
+          data: { 
+            advanceId: advance.id, 
+            amount: deductFromThis, 
+            deductedBy, 
+            deductedByName,
+            payrollReference,
+            periodStartDate: periodStartDate ? new Date(periodStartDate) : null,
+            periodEndDate: periodEndDate ? new Date(periodEndDate) : null,
+            deductionType: payrollReference ? 'PAYROLL_AUTO' : 'MANUAL'
+          }
+        });
+        
+        // Update advance remaining amount
+        const updatedAdvance = await tx.staffAdvance.update({
+          where: { id: advance.id },
+          data: { remainingAmount: advance.remainingAmount - deductFromThis }
+        });
+        
+        deductions.push(deduction);
+        updatedAdvances.push(updatedAdvance);
+        remainingToDeduct -= deductFromThis;
+      }
+
+      return { deductions, updatedAdvances, totalDeducted: deductAmount };
+    });
+
+    return NextResponse.json({ 
+      message: 'Deduction successful', 
+      ...result 
+    });
+  } catch (error: any) {
     console.error('Deduction error:', error);
-    return NextResponse.json({ error: 'Failed to deduct advance' }, { status: 500 });
+    
+    // Better error messages
+    if (error.message.includes('Insufficient balance')) {
+      return NextResponse.json({ 
+        error: error.message, 
+        code: 'INSUFFICIENT_BALANCE' 
+      }, { status: 400 });
+    }
+    
+    if (error.message.includes('No advances found')) {
+      return NextResponse.json({ 
+        error: 'Tidak ada kasbon yang tersisa', 
+        code: 'NO_ADVANCES' 
+      }, { status: 404 });
+    }
+
+    return NextResponse.json({ 
+      error: 'Failed to deduct advance', 
+      code: 'INTERNAL_ERROR' 
+    }, { status: 500 });
   }
 }

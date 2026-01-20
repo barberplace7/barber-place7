@@ -21,10 +21,24 @@ export async function GET(request: NextRequest) {
           staffId
         },
         ...(startDate && endDate && {
-          createdAt: {
-            gte: startDate,
-            lte: endDate
-          }
+          OR: [
+            // Potongan yang memiliki periode payroll yang overlap dengan periode yang diminta
+            {
+              AND: [
+                { periodStartDate: { not: null } },
+                { periodEndDate: { not: null } },
+                { periodStartDate: { lte: endDate } },
+                { periodEndDate: { gte: startDate } }
+              ]
+            },
+            // Potongan manual yang dibuat dalam periode (fallback untuk data lama)
+            {
+              AND: [
+                { periodStartDate: null },
+                { createdAt: { gte: startDate, lte: endDate } }
+              ]
+            }
+          ]
         })
       },
       include: {

@@ -56,19 +56,54 @@ export default function StaffPayrollModal({ staff, dateFrom, dateTo, onClose }: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
-      if (!res.ok) throw new Error('Failed to deduct');
-      return res.json();
+      
+      const result = await res.json();
+      
+      if (!res.ok) {
+        // Throw error with detailed info for better handling
+        const error: any = new Error(result.error || 'Failed to deduct');
+        error.code = result.code;
+        error.details = result;
+        throw error;
+      }
+      
+      return result;
     },
-    onSuccess: (_, variables) => {
+    onSuccess: (result, variables) => {
       queryClient.invalidateQueries({ queryKey: ['staff-advances'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'advances'] });
       queryClient.invalidateQueries({ queryKey: ['staff-deductions'] });
       setDeductedKasbon({
         amount: variables.amount,
-        date: new Date().toISOString()
+        date: new Date().toISOString(),
+        period: variables.payrollReference
       });
       setDeductKasbon(false);
       setDeductAmount('');
+    },
+    onError: (error: any) => {
+      // Better error handling based on error codes with null checks
+      switch (error.code) {
+        case 'DUPLICATE_PERIOD':
+          const createdAt = error.details?.createdAt;
+          let dateStr = 'tanggal tidak diketahui';
+          if (createdAt && !isNaN(Date.parse(createdAt))) {
+            dateStr = new Date(createdAt).toLocaleDateString('id-ID');
+          }
+          alert(`Kasbon untuk periode ini sudah dipotong sebelumnya pada ${dateStr}`);
+          break;
+        case 'OVERLAPPING_PERIOD':
+          alert('Periode ini bertumpang tindih dengan potongan kasbon yang sudah ada');
+          break;
+        case 'INSUFFICIENT_BALANCE':
+          alert(error.message || 'Saldo kasbon tidak mencukupi');
+          break;
+        case 'ADVANCE_NOT_FOUND':
+          alert('Kasbon tidak ditemukan atau sudah dihapus');
+          break;
+        default:
+          alert('Gagal memotong kasbon: ' + (error.message || 'Unknown error'));
+      }
     }
   });
 
@@ -272,7 +307,7 @@ export default function StaffPayrollModal({ staff, dateFrom, dateTo, onClose }: 
                   <tbody>
                     {deductedKasbon ? (
                       <tr>
-                        <td className="py-2 text-gray-700">Kasbon Advance Deduction</td>
+                        <td className="py-2 text-gray-700">Potongan Kasbon</td>
                         <td className="py-2 text-gray-500 text-xs">Dipotong: {new Date(deductedKasbon.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
                         <td className="py-2 text-right font-bold text-red-600">- Rp {deductedKasbon.amount.toLocaleString()}</td>
                       </tr>
@@ -346,19 +381,49 @@ export default function StaffPayrollModal({ staff, dateFrom, dateTo, onClose }: 
                       <button
                         onClick={async () => {
                           if (!deductAmount || parseInt(deductAmount) <= 0) return;
-                          const advance = advances[0];
-                          if (!advance) return;
-                          if (confirm(`Potong kasbon Rp ${parseInt(deductAmount).toLocaleString()}?`)) {
+                          
+                          // Check if there are any advances with remaining amount
+                          const availableAdvances = advances.filter(adv => adv.remainingAmount > 0);
+                          if (availableAdvances.length === 0) {
+                            alert('Tidak ada kasbon yang tersisa untuk dipotong');
+                            return;
+                          }
+                          
+                          // Generate payroll reference
+                          const payrollReference = `PAYROLL_${dateFrom}_to_${dateTo}`;
+                          
+                          // Show which advances will be affected
+                          const sortedAdvances = availableAdvances.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                          let remainingAmount = parseInt(deductAmount);
+                          const affectedAdvances = [];
+                          
+                          for (const adv of sortedAdvances) {
+                            if (remainingAmount <= 0) break;
+                            const deductFromThis = Math.min(remainingAmount, adv.remainingAmount);
+                            affectedAdvances.push({
+                              date: new Date(adv.createdAt).toLocaleDateString('id-ID'),
+                              amount: deductFromThis,
+                              remaining: adv.remainingAmount - deductFromThis
+                            });
+                            remainingAmount -= deductFromThis;
+                          }
+                          
+                          const confirmMessage = `Potong kasbon Rp ${parseInt(deductAmount).toLocaleString()} untuk periode ${new Date(dateFrom).toLocaleDateString('id-ID')} - ${new Date(dateTo).toLocaleDateString('id-ID')}?\n\nDetail potongan:\n${affectedAdvances.map(adv => `• ${adv.date}: Rp ${adv.amount.toLocaleString()} (sisa: Rp ${adv.remaining.toLocaleString()})`).join('\n')}`;
+                          
+                          if (confirm(confirmMessage)) {
                             try {
                               await deductMutation.mutateAsync({
-                                advanceId: advance.id,
+                                staffId: staff.capsterId || staff.staffId,
                                 amount: parseInt(deductAmount),
                                 deductedBy: 'admin',
-                                deductedByName: 'Admin'
+                                deductedByName: 'Admin',
+                                payrollReference,
+                                periodStartDate: dateFrom,
+                                periodEndDate: dateTo
                               });
                               alert('Kasbon berhasil dipotong! Detail tersimpan di slip gaji.');
-                            } catch (error) {
-                              alert('Gagal memotong kasbon');
+                            } catch (error: any) {
+                              // Error handling sudah di onError mutation
                             }
                           }
                         }}

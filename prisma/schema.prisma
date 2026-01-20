@@ -240,14 +240,20 @@ model StaffAdvance {
 }
 
 model AdvanceDeduction {
-  id             String       @id @default(uuid())
-  advanceId      String
-  advance        StaffAdvance @relation(fields: [advanceId], references: [id], onDelete: Cascade)
-  amount         Int
-  deductedBy     String
-  deductedByName String
-  createdAt      DateTime     @default(now())
+  id               String       @id @default(uuid())
+  advanceId        String
+  advance          StaffAdvance @relation(fields: [advanceId], references: [id], onDelete: Cascade)
+  amount           Int
+  deductedBy       String
+  deductedByName   String
+  createdAt        DateTime     @default(now())
+  // New fields for period tracking - nullable for backward compatibility
+  payrollReference String?      @map("payroll_reference")
+  periodStartDate  DateTime?    @map("period_start_date")
+  periodEndDate    DateTime?    @map("period_end_date")
+  deductionType    String?      @default("MANUAL") @map("deduction_type")
 
+  @@unique([advanceId, payrollReference], name: "unique_payroll_deduction")
   @@map("advance_deductions")
 }
 

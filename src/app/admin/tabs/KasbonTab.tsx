@@ -2,18 +2,31 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AddKasbonModal from '../components/kasbon/AddKasbonModal';
+import { Pagination } from '@/components/shared/Pagination';
 
 export default function KasbonTab({ adminData }: any) {
   const queryClient = useQueryClient();
   const [showAddModal, setShowAddModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
+  const [showStats, setShowStats] = useState(false);
+  const [statsPage, setStatsPage] = useState(1);
+  const itemsPerPage = 10;
+  const statsPerPage = 10;
 
   const { data: advances = [], isLoading } = useQuery({
     queryKey: ['admin', 'advances'],
     queryFn: async () => {
       const res = await fetch('/api/admin/advances');
       if (!res.ok) throw new Error('Failed to fetch advances');
+      return res.json();
+    }
+  });
+
+  const { data: kasbonStats = [], isLoading: isLoadingStats } = useQuery({
+    queryKey: ['admin', 'kasbon-stats'],
+    queryFn: async () => {
+      const res = await fetch('/api/admin/kasbon-stats');
+      if (!res.ok) throw new Error('Failed to fetch kasbon stats');
       return res.json();
     }
   });
@@ -41,13 +54,14 @@ export default function KasbonTab({ adminData }: any) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'advances'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'kasbon-stats'] });
       setShowAddModal(false);
     }
   });
 
   const totalOutstanding = advances.reduce((sum: number, adv: any) => sum + adv.remainingAmount, 0);
 
-  // Pagination logic
+  // Pagination logic for advances
   const paginatedAdvances = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
@@ -57,6 +71,17 @@ export default function KasbonTab({ adminData }: any) {
       totalItems: advances.length
     };
   }, [advances, currentPage]);
+
+  // Pagination logic for statistics
+  const paginatedStats = useMemo(() => {
+    const startIndex = (statsPage - 1) * statsPerPage;
+    const endIndex = startIndex + statsPerPage;
+    return {
+      data: kasbonStats.slice(startIndex, endIndex),
+      totalPages: Math.ceil(kasbonStats.length / statsPerPage),
+      totalItems: kasbonStats.length
+    };
+  }, [kasbonStats, statsPage]);
 
   return (
     <div>
@@ -78,14 +103,25 @@ export default function KasbonTab({ adminData }: any) {
             Menampilkan {paginatedAdvances.data.length} dari {paginatedAdvances.totalItems} kasbon
           </p>
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors flex items-center gap-2 min-h-[44px] justify-center"
-        >
-          <span className="text-xl">+</span>
-          <span className="hidden sm:inline">Tambah Kasbon</span>
-          <span className="sm:hidden">Tambah</span>
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setShowStats(!showStats)}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 min-h-[44px] justify-center"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <span className="hidden sm:inline">{showStats ? 'Sembunyikan' : 'Statistik'}</span>
+          </button>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors flex items-center gap-2 min-h-[44px] justify-center"
+          >
+            <span className="text-xl">+</span>
+            <span className="hidden sm:inline">Tambah Kasbon</span>
+            <span className="sm:hidden">Tambah</span>
+          </button>
+        </div>
       </div>
 
       <div className="mb-6 p-6 bg-orange-50 rounded-lg border border-orange-200">
@@ -95,6 +131,90 @@ export default function KasbonTab({ adminData }: any) {
         </div>
         <div className="text-sm text-gray-600 mt-1">{advances.length} kasbon aktif</div>
       </div>
+
+      {/* Kasbon Statistics per Staff */}
+      {showStats && (
+        <div className="mb-6 bg-white rounded-lg border border-gray-200 overflow-hidden">
+          <div className="bg-blue-50 px-4 py-3 border-b border-gray-200 flex justify-between items-center">
+            <h3 className="font-bold text-blue-800">Statistik Kasbon per Staff</h3>
+            <p className="text-sm text-blue-600">
+              {paginatedStats.data.length} dari {paginatedStats.totalItems} staff
+            </p>
+          </div>
+          {isLoadingStats ? (
+            <div className="p-6 text-center text-gray-500">Loading statistik...</div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Staff</th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Jumlah Kasbon</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Total Kasbon</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Sudah Dibayar</th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Sisa Hutang</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {paginatedStats.totalItems === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-8 text-center text-gray-500">Tidak ada data kasbon</td>
+                      </tr>
+                    ) : (
+                      paginatedStats.data.map((stat: any) => (
+                        <tr key={stat.staffId} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 text-sm">
+                            <div className="font-bold text-black">{stat.staffName}</div>
+                            <div className="mt-1">
+                              <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
+                                stat.staffRole === 'CAPSTER' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                              }`}>
+                                {stat.staffRole}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-center">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800">
+                              {stat.totalKasbon}x
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-right">
+                            <span className="font-bold text-black">Rp {stat.totalAmount.toLocaleString()}</span>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-right">
+                            <span className="font-bold text-green-600">Rp {stat.paidAmount.toLocaleString()}</span>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-right">
+                            <span className={`font-bold ${
+                              stat.remainingAmount === 0 ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              Rp {stat.remainingAmount.toLocaleString()}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              
+              {/* Statistics Pagination */}
+              {paginatedStats.totalPages > 1 && (
+                <div className="px-4 py-3 border-t border-gray-200 bg-gray-50">
+                  <Pagination
+                    currentPage={statsPage}
+                    totalPages={paginatedStats.totalPages}
+                    totalItems={paginatedStats.totalItems}
+                    itemsPerPage={statsPerPage}
+                    onPageChange={setStatsPage}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
@@ -114,13 +234,12 @@ export default function KasbonTab({ adminData }: any) {
                   <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kasbon</th>
                   <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Tanggal</th>
                   <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Catatan</th>
-                  <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
                 </tr>
               </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedAdvances.totalItems === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 sm:px-6 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-3 sm:px-6 py-12 text-center text-gray-500">
                     Tidak ada kasbon aktif
                   </td>
                 </tr>
@@ -164,21 +283,6 @@ export default function KasbonTab({ adminData }: any) {
                     <td className="px-3 sm:px-6 py-4 text-sm text-gray-500 hidden lg:table-cell">
                       <div className="max-w-xs truncate">{advance.note || '-'}</div>
                     </td>
-                    <td className="px-3 sm:px-6 py-4 text-sm">
-                      <button
-                        onClick={() => {
-                          if (confirm(`Hapus kasbon ${advance.staffName}?`)) {
-                            deleteMutation.mutate(advance.id);
-                          }
-                        }}
-                        disabled={deleteMutation.isPending}
-                        className="text-red-600 hover:text-red-800 disabled:opacity-50 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
-                      >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    </td>
                   </tr>
                 ))
               )}
@@ -189,27 +293,13 @@ export default function KasbonTab({ adminData }: any) {
         {/* Pagination */}
         {paginatedAdvances.totalPages > 1 && (
           <div className="px-3 sm:px-6 py-4 border-t border-gray-200 bg-gray-50">
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-              <div className="text-sm text-gray-700">
-                Halaman {currentPage} dari {paginatedAdvances.totalPages}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
-                >
-                  Sebelumnya
-                </button>
-                <button
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, paginatedAdvances.totalPages))}
-                  disabled={currentPage === paginatedAdvances.totalPages}
-                  className="px-3 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
-                >
-                  Selanjutnya
-                </button>
-              </div>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={paginatedAdvances.totalPages}
+              totalItems={paginatedAdvances.totalItems}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
       </div>
