@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prismaClient';
 export async function GET() {
   try {
     const kasir = await prisma.cashierMaster.findMany({
+      where: { isActive: true },
       select: {
         id: true,
         name: true,

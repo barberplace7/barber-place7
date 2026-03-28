@@ -284,7 +284,7 @@ export default function AddServiceModal({ state, hairCutServices, treatmentServi
                           <div>
                             <label className="block text-xs font-semibold text-stone-700 mb-2">Pilih Capster</label>
                             <div className="grid grid-cols-2 gap-2">
-                              {state.capsters.map(capsterOption => {
+                              {state.capsters.filter((c: any) => c.isActive !== false).map(capsterOption => {
                                 const isSelected = pair.capsterId === capsterOption.id;
                                 return (
                                   <button

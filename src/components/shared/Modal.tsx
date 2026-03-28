@@ -40,6 +40,15 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
   );
 };
 
+type ConfirmVariant = 'danger' | 'warning' | 'success' | 'default';
+
+const variantConfig: Record<ConfirmVariant, { btn: string; iconBg: string; iconColor: string }> = {
+  danger:  { btn: 'bg-red-600 hover:bg-red-700',       iconBg: 'bg-red-100',    iconColor: 'text-red-600' },
+  warning: { btn: 'bg-orange-600 hover:bg-orange-700', iconBg: 'bg-orange-100', iconColor: 'text-orange-600' },
+  success: { btn: 'bg-green-600 hover:bg-green-700',   iconBg: 'bg-green-100',  iconColor: 'text-green-600' },
+  default: { btn: 'bg-blue-600 hover:bg-blue-700',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-600' },
+};
+
 interface ConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -48,38 +57,33 @@ interface ConfirmModalProps {
   message: string;
   confirmText?: string;
   cancelText?: string;
+  variant?: ConfirmVariant;
+  icon?: React.ReactNode;
 }
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
-  isOpen,
-  onClose,
-  onConfirm,
-  title,
-  message,
-  confirmText = 'Konfirmasi',
-  cancelText = 'Batal'
+  isOpen, onClose, onConfirm, title, message,
+  confirmText = 'Konfirmasi', cancelText = 'Batal',
+  variant = 'default', icon,
 }) => {
   if (!isOpen) return null;
+  const { btn, iconBg, iconColor } = variantConfig[variant];
 
   return (
-    <div className="fixed inset-0 backdrop-blur-sm bg-black/20 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl border border-gray-200 p-4 sm:p-6 min-w-[280px] max-w-md w-full mx-4">
-        <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-2">{title}</h3>
-        <p className="text-sm sm:text-base text-gray-600 mb-6 whitespace-pre-line">{message}</p>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 px-4 py-3 text-gray-600 hover:text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors min-h-[44px] text-sm sm:text-base"
-          >
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full mx-4" onClick={(e) => e.stopPropagation()}>
+        {icon && (
+          <div className={`w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 rounded-full flex items-center justify-center ${iconBg}`}>
+            <span className={iconColor}>{icon}</span>
+          </div>
+        )}
+        <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-2 text-center">{title}</h3>
+        <p className="text-sm sm:text-base text-gray-600 mb-6 text-center">{message}</p>
+        <div className="flex gap-3">
+          <button onClick={onClose} className="flex-1 bg-gray-200 text-gray-800 py-2.5 px-4 rounded-lg font-medium hover:bg-gray-300 transition-colors min-h-[44px] text-sm sm:text-base">
             {cancelText}
           </button>
-          <button
-            onClick={() => {
-              onConfirm();
-              onClose();
-            }}
-            className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors min-h-[44px] text-sm sm:text-base"
-          >
+          <button onClick={() => { onConfirm(); onClose(); }} className={`flex-1 text-white py-2.5 px-4 rounded-lg font-medium transition-colors min-h-[44px] text-sm sm:text-base ${btn}`}>
             {confirmText}
           </button>
         </div>

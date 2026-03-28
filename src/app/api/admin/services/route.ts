@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prismaClient';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url)
+    const onlyActive = searchParams.get('onlyActive') === 'true'
+    
     const services = await prisma.servicePackage.findMany({
+      where: onlyActive ? { isActive: true } : undefined,
       orderBy: { createdAt: 'desc' }
     });
     return NextResponse.json(services);
@@ -40,10 +44,24 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const { id, name, category, basePrice, commissionAmount } = await request.json();
+    const { id, name, category, basePrice, commissionAmount, isActive } = await request.json();
 
-    if (!id || !name || !basePrice || commissionAmount === undefined) {
-      return NextResponse.json({ error: 'ID, name, basePrice, and commissionAmount required' }, { status: 400 });
+    if (!id) {
+      return NextResponse.json({ error: 'ID required' }, { status: 400 });
+    }
+
+    // Toggle active status only
+    if (isActive !== undefined && !name) {
+      const service = await prisma.servicePackage.update({
+        where: { id },
+        data: { isActive }
+      });
+      return NextResponse.json(service);
+    }
+
+    // Full update
+    if (!name || !basePrice || commissionAmount === undefined) {
+      return NextResponse.json({ error: 'Name, basePrice, and commissionAmount required' }, { status: 400 });
     }
 
     const service = await prisma.servicePackage.update({

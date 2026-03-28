@@ -88,7 +88,7 @@ export default function ProductSaleModal({ state, onClose }: any) {
               Pilih Produk
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-96 overflow-y-auto">
-              {state.products.map((product: any) => {
+              {state.products.filter((p: any) => p.isActive !== false).map((product: any) => {
                 const selectedProduct = state.productSaleData.products.find((p: any) => p.id === product.id);
                 const isSelected = !!selectedProduct;
                 const quantity = selectedProduct?.quantity || 0;
@@ -154,7 +154,7 @@ export default function ProductSaleModal({ state, onClose }: any) {
                   className="w-full border border-stone-300 rounded-lg px-4 py-3 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none bg-white text-stone-800 transition-all"
                 >
                   <option value="">Pilih yang merekomendasikan</option>
-                  {[...state.capsters, ...state.kasirList].map((person: any) => (
+                  {[...state.capsters, ...state.kasirList].filter((person: any) => person.isActive !== false).map((person: any) => (
                     <option key={person.id} value={person.id}>{person.name}{person.name === state.branchInfo.kasirName ? ' (Anda)' : ''}</option>
                   ))}
                 </select>
@@ -167,7 +167,7 @@ export default function ProductSaleModal({ state, onClose }: any) {
                   className="w-full border border-stone-300 rounded-lg px-4 py-3 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 focus:outline-none bg-white text-stone-800 transition-all"
                 >
                   <option value="">Pilih penanggung jawab</option>
-                  {[...state.capsters, ...state.kasirList].map((person: any) => (
+                  {[...state.capsters, ...state.kasirList].filter((person: any) => person.isActive !== false).map((person: any) => (
                     <option key={person.id} value={person.id}>{person.name}{person.name === state.branchInfo.kasirName ? ' (Anda)' : ''}</option>
                   ))}
                 </select>

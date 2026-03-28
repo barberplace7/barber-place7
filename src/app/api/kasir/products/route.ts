@@ -7,6 +7,7 @@ export async function GET() {
     await requireAuth('KASIR');
     
     const products = await prisma.barberProduct.findMany({
+      where: { isActive: true },
       select: {
         id: true,
         name: true,

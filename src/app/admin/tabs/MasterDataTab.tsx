@@ -8,6 +8,7 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
   const [showServiceForm, setShowServiceForm] = useState(false);
   const [showProductForm, setShowProductForm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{show: boolean, type: 'service'|'product', id: string, name: string}>({show: false, type: 'service', id: '', name: ''});
+  const [toggleConfirm, setToggleConfirm] = useState<{show: boolean, type: 'service'|'product', id: string, name: string, currentStatus: boolean}>({show: false, type: 'service', id: '', name: '', currentStatus: true});
   const [servicePage, setServicePage] = useState(1);
   const [productPage, setProductPage] = useState(1);
   const [editingBranch, setEditingBranch] = useState<{id: string, name: string, address: string} | null>(null);
@@ -68,6 +69,36 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
       setShowProductForm(false);
+    }
+  });
+
+  const toggleServiceMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      const res = await fetch('/api/admin/services', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, isActive })
+      });
+      if (!res.ok) throw new Error('Failed to toggle service');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'services'] });
+    }
+  });
+
+  const toggleProductMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      const res = await fetch('/api/admin/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, isActive })
+      });
+      if (!res.ok) throw new Error('Failed to toggle product');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
     }
   });
 
@@ -175,13 +206,14 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Kategori</th>
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Harga</th>
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Komisi</th>
+                    <th className="px-3 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {paginatedServices.totalItems === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-3 sm:px-6 py-12 text-center text-gray-500">
+                      <td colSpan={6} className="px-3 sm:px-6 py-12 text-center text-gray-500">
                         Belum ada layanan. Tambahkan layanan pertama untuk memulai.
                       </td>
                     </tr>
@@ -210,6 +242,19 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
                           <div className="md:hidden text-xs text-gray-500 mt-1">Komisi: Rp {service.commissionAmount.toLocaleString()}</div>
                         </td>
                         <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden md:table-cell">Rp {service.commissionAmount.toLocaleString()}</td>
+                        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-center">
+                          <button
+                            onClick={() => setToggleConfirm({show: true, type: 'service', id: service.id, name: service.name, currentStatus: service.isActive})}
+                            disabled={toggleServiceMutation.isPending}
+                            className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold transition-all min-h-[36px] ${
+                              service.isActive 
+                                ? 'bg-green-100 text-green-800 hover:bg-green-200' 
+                                : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                            } disabled:opacity-50`}
+                          >
+                            {service.isActive ? '✓ Aktif' : '✕ Nonaktif'}
+                          </button>
+                        </td>
                         <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm">
                           <button
                             onClick={() => setDeleteConfirm({show: true, type: 'service', id: service.id, name: service.name})}
@@ -291,6 +336,64 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
             </div>
           </div>
         )}
+        
+        {/* Toggle Confirmation Modal */}
+        {toggleConfirm.show && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setToggleConfirm({show: false, type: 'service', id: '', name: '', currentStatus: true})}></div>
+            <div className="relative bg-white rounded-xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+              <div className="text-center">
+                <div className={`w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center ${
+                  toggleConfirm.currentStatus ? 'bg-orange-100' : 'bg-green-100'
+                }`}>
+                  <svg className={`w-8 h-8 ${
+                    toggleConfirm.currentStatus ? 'text-orange-600' : 'text-green-600'
+                  }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {toggleConfirm.currentStatus ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    ) : (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    )}
+                  </svg>
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  {toggleConfirm.currentStatus ? 'Nonaktifkan' : 'Aktifkan'} {toggleConfirm.type === 'service' ? 'Layanan' : 'Produk'}
+                </h3>
+                <p className="text-gray-600 mb-6">
+                  {toggleConfirm.currentStatus 
+                    ? `Nonaktifkan "${toggleConfirm.name}"? ${toggleConfirm.type === 'service' ? 'Layanan' : 'Produk'} ini tidak akan muncul di kasir.`
+                    : `Aktifkan kembali "${toggleConfirm.name}"? ${toggleConfirm.type === 'service' ? 'Layanan' : 'Produk'} ini akan muncul di kasir.`
+                  }
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setToggleConfirm({show: false, type: 'service', id: '', name: '', currentStatus: true})}
+                    className="flex-1 bg-gray-200 text-gray-800 py-2.5 px-4 rounded-lg font-medium hover:bg-gray-300 transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (toggleConfirm.type === 'service') {
+                        toggleServiceMutation.mutate({ id: toggleConfirm.id, isActive: !toggleConfirm.currentStatus });
+                      } else {
+                        toggleProductMutation.mutate({ id: toggleConfirm.id, isActive: !toggleConfirm.currentStatus });
+                      }
+                      setToggleConfirm({show: false, type: 'service', id: '', name: '', currentStatus: true});
+                    }}
+                    className={`flex-1 text-white py-2.5 px-4 rounded-lg font-medium transition-colors ${
+                      toggleConfirm.currentStatus 
+                        ? 'bg-orange-600 hover:bg-orange-700' 
+                        : 'bg-green-600 hover:bg-green-700'
+                    }`}
+                  >
+                    {toggleConfirm.currentStatus ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </>
     );
   }
@@ -332,13 +435,14 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Produk</th>
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Harga</th>
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Komisi</th>
+                    <th className="px-3 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                     <th className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {paginatedProducts.totalItems === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-3 sm:px-6 py-12 text-center text-gray-500">
+                      <td colSpan={5} className="px-3 sm:px-6 py-12 text-center text-gray-500">
                         Belum ada produk. Tambahkan produk pertama untuk memulai.
                       </td>
                     </tr>
@@ -351,6 +455,19 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
                           <div className="md:hidden text-xs text-gray-500 mt-1">Komisi: Rp {product.commissionPerUnit.toLocaleString()}</div>
                         </td>
                         <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden md:table-cell">Rp {product.commissionPerUnit.toLocaleString()}</td>
+                        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-center">
+                          <button
+                            onClick={() => setToggleConfirm({show: true, type: 'product', id: product.id, name: product.name, currentStatus: product.isActive})}
+                            disabled={toggleProductMutation.isPending}
+                            className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold transition-all min-h-[36px] ${
+                              product.isActive 
+                                ? 'bg-green-100 text-green-800 hover:bg-green-200' 
+                                : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                            } disabled:opacity-50`}
+                          >
+                            {product.isActive ? '✓ Aktif' : '✕ Nonaktif'}
+                          </button>
+                        </td>
                         <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm">
                           <button
                             onClick={() => setDeleteConfirm({show: true, type: 'product', id: product.id, name: product.name})}
@@ -426,6 +543,60 @@ export default function MasterDataTab({ activeTab, adminData }: any) {
                     className="flex-1 bg-red-600 text-white py-2.5 px-4 rounded-lg font-medium hover:bg-red-700 transition-colors"
                   >
                     Hapus
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {/* Toggle Confirmation Modal */}
+        {toggleConfirm.show && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setToggleConfirm({show: false, type: 'product', id: '', name: '', currentStatus: true})}></div>
+            <div className="relative bg-white rounded-xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+              <div className="text-center">
+                <div className={`w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center ${
+                  toggleConfirm.currentStatus ? 'bg-orange-100' : 'bg-green-100'
+                }`}>
+                  <svg className={`w-8 h-8 ${
+                    toggleConfirm.currentStatus ? 'text-orange-600' : 'text-green-600'
+                  }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {toggleConfirm.currentStatus ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    ) : (
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    )}
+                  </svg>
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  {toggleConfirm.currentStatus ? 'Nonaktifkan' : 'Aktifkan'} Produk
+                </h3>
+                <p className="text-gray-600 mb-6">
+                  {toggleConfirm.currentStatus 
+                    ? `Nonaktifkan "${toggleConfirm.name}"? Produk ini tidak akan muncul di kasir.`
+                    : `Aktifkan kembali "${toggleConfirm.name}"? Produk ini akan muncul di kasir.`
+                  }
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setToggleConfirm({show: false, type: 'product', id: '', name: '', currentStatus: true})}
+                    className="flex-1 bg-gray-200 text-gray-800 py-2.5 px-4 rounded-lg font-medium hover:bg-gray-300 transition-colors"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={() => {
+                      toggleProductMutation.mutate({ id: toggleConfirm.id, isActive: !toggleConfirm.currentStatus });
+                      setToggleConfirm({show: false, type: 'product', id: '', name: '', currentStatus: true});
+                    }}
+                    className={`flex-1 text-white py-2.5 px-4 rounded-lg font-medium transition-colors ${
+                      toggleConfirm.currentStatus 
+                        ? 'bg-orange-600 hover:bg-orange-700' 
+                        : 'bg-green-600 hover:bg-green-700'
+                    }`}
+                  >
+                    {toggleConfirm.currentStatus ? 'Nonaktifkan' : 'Aktifkan'}
                   </button>
                 </div>
               </div>
