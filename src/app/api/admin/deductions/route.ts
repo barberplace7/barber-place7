@@ -5,6 +5,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const staffId = searchParams.get('staffId');
+    const branchId = searchParams.get('branchId');
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
 
@@ -18,7 +19,8 @@ export async function GET(request: NextRequest) {
     const deductions = await prisma.advanceDeduction.findMany({
       where: {
         advance: {
-          staffId
+          staffId,
+          ...(branchId ? { cabangId: branchId } : {})
         },
         ...(startDate && endDate && {
           OR: [

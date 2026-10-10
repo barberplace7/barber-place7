@@ -9,30 +9,44 @@ datasource db {
 }
 
 model BarberBranch {
-  id                  String               @id @default(uuid())
+  id                  String                    @id @default(uuid())
   name                String
   address             String
-  createdAt           DateTime             @default(now())
+  createdAt           DateTime                  @default(now())
   expenses            BranchExpense[]
   visits              CustomerVisit[]
   productTransactions ProductTransaction[]
   serviceTransactions ServiceTransaction[]
   users               User[]
   staffAdvances       StaffAdvance[]
+  capsterAssignments CapsterBranchAssignment[]
 
   @@map("barber_branches")
 }
 
 model CapsterMaster {
-  id            String         @id @default(uuid())
-  name          String
-  phone         String?
-  isActive      Boolean        @default(true) @map("is_active")
-  createdAt     DateTime       @default(now())
-  visits        CustomerVisit[]
-  visitServices VisitService[]
+  id                String                    @id @default(uuid())
+  name              String
+  phone             String?
+  isActive          Boolean                   @default(true) @map("is_active")
+  createdAt         DateTime                  @default(now())
+  visits            CustomerVisit[]
+  visitServices     VisitService[]
+  branchAssignments CapsterBranchAssignment[]
 
   @@map("capster_masters")
+}
+
+model CapsterBranchAssignment {
+  id        String        @id @default(uuid())
+  capsterId String        @map("capster_id")
+  cabangId  String        @map("cabang_id")
+  createdAt DateTime      @default(now()) @map("created_at")
+  capster   CapsterMaster @relation(fields: [capsterId], references: [id], onDelete: Cascade)
+  cabang    BarberBranch  @relation(fields: [cabangId], references: [id], onDelete: Cascade)
+
+  @@unique([capsterId, cabangId], name: "unique_capster_branch")
+  @@map("capster_branch_assignments")
 }
 
 model CashierMaster {

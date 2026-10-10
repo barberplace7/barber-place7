@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
     const staffId = searchParams.get('staffId');
+    const branchId = searchParams.get('branchId');
 
     if (!staffId) {
       return NextResponse.json({ error: 'Staff ID required' }, { status: 400 });
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
     const visits = await prisma.customerVisit.findMany({
       where: {
         status: 'DONE',
+        ...(branchId ? { cabangId: branchId } : {}),
         ...(dateFilter && { jamSelesai: dateFilter }),
         visitServices: {
           some: {
@@ -60,6 +62,7 @@ export async function GET(request: NextRequest) {
     const productTransactions = await prisma.productTransaction.findMany({
       where: {
         recommenderId: staffId,
+        ...(branchId ? { cabangId: branchId } : {}),
         ...(dateFilter && { createdAt: dateFilter })
       }
     });

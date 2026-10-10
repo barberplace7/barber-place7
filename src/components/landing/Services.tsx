@@ -45,7 +45,8 @@ export default function Services() {
       const slider = document.getElementById('serviceSlider');
       if (!slider) return;
       const currentTransform = slider.style.transform || 'translateX(0px)';
-      const currentX = parseInt(currentTransform.match(/-?\d+/) || [0]);
+      const match = currentTransform.match(/-?\d+/);
+      const currentX = match ? parseInt(match[0], 10) : 0;
       
       const newIndex = direction === 'prev' 
         ? Math.max(currentIndex - 1, 0) 

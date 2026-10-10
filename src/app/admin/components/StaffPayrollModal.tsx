@@ -18,35 +18,54 @@ export default function StaffPayrollModal({ staff, dateFrom, dateTo, onClose }: 
   
   if (!staff) return null;
 
+  const targetStaffId = staff.capsterId || staff.staffId;
+  const targetBranchId = staff.branchId;
+
   const { data: transactions = [], isLoading } = useQuery({
-    queryKey: ['staff-service-breakdown', staff.capsterId || staff.staffId, dateFrom, dateTo],
+    queryKey: ['staff-service-breakdown', targetStaffId, targetBranchId, dateFrom, dateTo],
     queryFn: async () => {
-      const res = await fetch(`/api/admin/staff-service-breakdown?staffId=${staff.capsterId || staff.staffId}&dateFrom=${dateFrom}&dateTo=${dateTo}`);
+      const params = new URLSearchParams({
+        staffId: targetStaffId,
+        dateFrom,
+        dateTo,
+        ...(targetBranchId ? { branchId: targetBranchId } : {})
+      });
+      const res = await fetch(`/api/admin/staff-service-breakdown?${params}`);
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: !!(staff.capsterId || staff.staffId),
+    enabled: !!targetStaffId,
   });
 
   const { data: advances = [] } = useQuery({
-    queryKey: ['staff-advances', staff.capsterId || staff.staffId],
+    queryKey: ['staff-advances', targetStaffId, targetBranchId],
     queryFn: async () => {
-      const res = await fetch(`/api/admin/advances?staffId=${staff.capsterId || staff.staffId}`);
+      const params = new URLSearchParams({
+        staffId: targetStaffId,
+        ...(targetBranchId ? { branchId: targetBranchId } : {})
+      });
+      const res = await fetch(`/api/admin/advances?${params}`);
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: !!(staff.capsterId || staff.staffId),
+    enabled: !!targetStaffId,
   });
 
   // Fetch deductions dalam periode payroll
   const { data: deductions = [] } = useQuery({
-    queryKey: ['staff-deductions', staff.capsterId || staff.staffId, dateFrom, dateTo],
+    queryKey: ['staff-deductions', targetStaffId, targetBranchId, dateFrom, dateTo],
     queryFn: async () => {
-      const res = await fetch(`/api/admin/deductions?staffId=${staff.capsterId || staff.staffId}&dateFrom=${dateFrom}&dateTo=${dateTo}`);
+      const params = new URLSearchParams({
+        staffId: targetStaffId,
+        dateFrom,
+        dateTo,
+        ...(targetBranchId ? { branchId: targetBranchId } : {})
+      });
+      const res = await fetch(`/api/admin/deductions?${params}`);
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: !!(staff.capsterId || staff.staffId),
+    enabled: !!targetStaffId,
   });
 
   const deductMutation = useMutation({
@@ -389,8 +408,8 @@ export default function StaffPayrollModal({ staff, dateFrom, dateTo, onClose }: 
                             return;
                           }
                           
-                          // Generate payroll reference
-                          const payrollReference = `PAYROLL_${dateFrom}_to_${dateTo}`;
+                          // Generate payroll reference isolated per branch
+                          const payrollReference = `PAYROLL_${targetBranchId ? `${targetBranchId}_` : ''}${dateFrom}_to_${dateTo}`;
                           
                           // Show which advances will be affected
                           const sortedAdvances = availableAdvances.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
@@ -413,7 +432,8 @@ export default function StaffPayrollModal({ staff, dateFrom, dateTo, onClose }: 
                           if (confirm(confirmMessage)) {
                             try {
                               await deductMutation.mutateAsync({
-                                staffId: staff.capsterId || staff.staffId,
+                                staffId: targetStaffId,
+                                branchId: targetBranchId,
                                 amount: parseInt(deductAmount),
                                 deductedBy: 'admin',
                                 deductedByName: 'Admin',

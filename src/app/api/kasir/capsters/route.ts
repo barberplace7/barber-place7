@@ -4,10 +4,19 @@ import { requireAuth } from '@/lib/auth';
 
 export async function GET() {
   try {
-    await requireAuth('KASIR');
+    const session = await requireAuth('KASIR');
     
     const capsters = await prisma.capsterMaster.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        ...(session.cabangId ? {
+          branchAssignments: {
+            some: {
+              cabangId: session.cabangId
+            }
+          }
+        } : {})
+      },
       select: {
         id: true,
         name: true,

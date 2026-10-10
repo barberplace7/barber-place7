@@ -15,7 +15,7 @@ export default function UsersTab({ activeTab, adminData }: any) {
   const [showCapsterForm, setShowCapsterForm] = useState(false);
   const [showKasirForm, setShowKasirForm] = useState(false);
   const [showBranchForm, setShowBranchForm] = useState(false);
-  const [newCapster, setNewCapster] = useState({ name: '', phone: '' });
+  const [newCapster, setNewCapster] = useState<{ name: string; phone: string; cabangIds: string[] }>({ name: '', phone: '', cabangIds: [] });
   const [newKasir, setNewKasir] = useState({ name: '', phone: '' });
   const [newBranch, setNewBranch] = useState({ cabangId: '', username: '', password: '' });
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm>(EMPTY_DELETE);
@@ -39,7 +39,16 @@ export default function UsersTab({ activeTab, adminData }: any) {
       if (!res.ok) throw new Error('Failed');
       return res.json();
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'capster'] }); setShowCapsterForm(false); setNewCapster({ name: '', phone: '' }); }
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin', 'capster'] }); setShowCapsterForm(false); setNewCapster({ name: '', phone: '', cabangIds: [] }); }
+  });
+
+  const updateCapsterMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const res = await fetch('/api/admin/capster', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'capster'] })
   });
 
   const deleteCapsterMutation = useMutation({
@@ -189,11 +198,13 @@ export default function UsersTab({ activeTab, adminData }: any) {
       <>
         <CapsterManager
           capsterList={adminData.capsterList}
+          cabangList={adminData.cabangList || []}
           showCapsterForm={showCapsterForm}
           setShowCapsterForm={setShowCapsterForm}
           newCapster={newCapster}
           setNewCapster={setNewCapster}
           handleAddCapster={() => addCapsterMutation.mutate(newCapster)}
+          handleUpdateCapster={(data: any) => updateCapsterMutation.mutate(data)}
           handleDeleteCapster={(id) => {
             const capster = adminData.capsterList.find((c: any) => c.id === id);
             setDeleteConfirm({ show: true, type: 'capster', id, name: capster?.name || 'capster' });

@@ -5,11 +5,15 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const staffId = searchParams.get('staffId');
+    const branchId = searchParams.get('branchId');
 
     const where: any = {};
     if (staffId) {
       where.staffId = staffId;
       where.remainingAmount = { gt: 0 };
+    }
+    if (branchId) {
+      where.cabangId = branchId;
     }
 
     const advances = await prisma.staffAdvance.findMany({
@@ -48,7 +52,7 @@ export async function DELETE(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { staffId, amount, deductedBy, deductedByName, payrollReference, periodStartDate, periodEndDate } = await request.json();
+    const { staffId, branchId, amount, deductedBy, deductedByName, payrollReference, periodStartDate, periodEndDate } = await request.json();
 
     if (!staffId || !amount || !deductedBy || !deductedByName) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -64,7 +68,10 @@ export async function POST(request: NextRequest) {
     if (payrollReference) {
       const existingDeduction = await prisma.advanceDeduction.findFirst({
         where: {
-          advance: { staffId },
+          advance: { 
+            staffId,
+            ...(branchId ? { cabangId: branchId } : {})
+          },
           payrollReference
         }
       });
@@ -84,6 +91,7 @@ export async function POST(request: NextRequest) {
       const advances = await tx.staffAdvance.findMany({
         where: { 
           staffId,
+          ...(branchId ? { cabangId: branchId } : {}),
           remainingAmount: { gt: 0 }
         },
         orderBy: { createdAt: 'asc' }

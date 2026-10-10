@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
       }
     }).catch(() => []);
 
-    // Process visits and group by capster
+    // Process visits and group by capster and branch
     const capsterCommissions = new Map();
     visits.forEach(visit => {
       if (!visit.cabang || !visit.visitServices) return;
@@ -84,12 +84,13 @@ export async function GET(request: NextRequest) {
       visit.visitServices.forEach(vs => {
         if (!vs.capster) return;
         
-        const key = vs.capsterId;
+        const key = `${vs.capsterId}_${visit.cabangId}`;
         if (!capsterCommissions.has(key)) {
           capsterCommissions.set(key, {
             staffId: vs.capsterId,
             capsterId: vs.capsterId,
             capsterName: vs.capster.name,
+            branchId: visit.cabangId,
             branchName: visit.cabang.name,
             role: 'CAPSTER',
             serviceCommission: 0,
@@ -110,18 +111,19 @@ export async function GET(request: NextRequest) {
       commissionMap.set(key, value);
     });
 
-    // Process product transactions for recommender commissions
+    // Process product transactions for recommender commissions grouped by branch
     allProductTransactions.forEach(pt => {
       if (!pt.recommenderId || !pt.cabang) return;
       
       const recommender = allStaff.find(s => s.id === pt.recommenderId);
       if (recommender) {
-        const key = pt.recommenderId;
+        const key = `${pt.recommenderId}_${pt.cabangId}`;
         if (!commissionMap.has(key)) {
           commissionMap.set(key, {
             staffId: pt.recommenderId,
             capsterId: pt.recommenderId,
             capsterName: recommender.name,
+            branchId: pt.cabangId,
             branchName: pt.cabang.name,
             role: recommender.role,
             serviceCommission: 0,
