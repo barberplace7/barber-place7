@@ -1,10 +1,19 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
-import { MAINTENANCE_MODE } from '@/lib/maintenance';
+import { MAINTENANCE_MODE, MAINTENANCE_RESPONSE } from '@/lib/maintenance';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Kasir/admin APIs: only intercepted during maintenance, so already-open
+  // tabs cannot read or write data. Otherwise pass through untouched.
+  if (pathname.startsWith('/api/')) {
+    if (MAINTENANCE_MODE) {
+      return NextResponse.json(MAINTENANCE_RESPONSE, { status: 503 });
+    }
+    return NextResponse.next();
+  }
   
   // Protected routes
   const protectedRoutes = ['/admin', '/kasir'];
@@ -52,5 +61,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/kasir/:path*']
+  matcher: ['/admin/:path*', '/kasir/:path*', '/api/kasir/:path*', '/api/admin/:path*']
 };
