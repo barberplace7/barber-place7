@@ -24,8 +24,8 @@ export async function GET(request: NextRequest) {
     }
 
     // Get all capsters and kasirs for lookup
-    const allCapsters = await prisma.capsterMaster.findMany().catch(() => []);
-    const allKasirs = await prisma.cashierMaster.findMany().catch(() => []);
+    const allCapsters = await prisma.capsterMaster.findMany({ select: { id: true, name: true } }).catch(() => []);
+    const allKasirs = await prisma.cashierMaster.findMany({ select: { id: true, name: true } }).catch(() => []);
     const allStaff = [...allCapsters.map(c => ({...c, role: 'CAPSTER'})), ...allKasirs.map(k => ({...k, role: 'KASIR'}))];
 
     // Group by person and calculate commissions

@@ -20,8 +20,8 @@ export async function GET(request: NextRequest) {
     if (dateFilter) whereConditions.jamSelesai = dateFilter;
     if (branchId) whereConditions.cabangId = branchId;
 
-    const allCapsters = await prisma.capsterMaster.findMany();
-    const allKasirs = await prisma.cashierMaster.findMany();
+    const allCapsters = await prisma.capsterMaster.findMany({ select: { id: true, name: true } });
+    const allKasirs = await prisma.cashierMaster.findMany({ select: { id: true, name: true } });
     const allStaff = [...allCapsters, ...allKasirs];
 
     // Get service transactions

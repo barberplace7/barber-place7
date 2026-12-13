@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import bcrypt from 'bcryptjs'
 import { SignJWT } from 'jose'
+import { MAINTENANCE_MODE, MAINTENANCE_RESPONSE } from '@/lib/maintenance'
 
 export async function POST(request: NextRequest) {
+  if (MAINTENANCE_MODE) {
+    return NextResponse.json(MAINTENANCE_RESPONSE, { status: 503 })
+  }
+
   try {
     const { username, password } = await request.json()
 

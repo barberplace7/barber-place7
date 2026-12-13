@@ -39,7 +39,7 @@ export const useKasirQueries = () => {
     queryKey: ['kasir', 'customers'],
     queryFn: kasirApi.getCustomers,
     staleTime: CACHE_TIMES.REALTIME,
-    refetchInterval: CACHE_TIMES.REALTIME,
+    refetchInterval: 60 * 1000, // 60s; mutations already invalidate this list immediately
   });
 
   const completedToday = useQuery({
@@ -87,10 +87,16 @@ export const useKasirQueries = () => {
 
   const addExpenseMutation = useMutation({
     mutationFn: kasirApi.addExpense,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['kasir', 'completed-today'] });
+    },
   });
 
   const addAdvanceMutation = useMutation({
     mutationFn: kasirApi.addAdvance,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['kasir', 'completed-today'] });
+    },
   });
 
   return {

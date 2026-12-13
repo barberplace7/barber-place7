@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prismaClient';
 import { jwtVerify } from 'jose';
 
-const prisma = new PrismaClient();
 
 export async function GET(request: NextRequest) {
   try {
@@ -28,8 +27,8 @@ export async function GET(request: NextRequest) {
     endDate.setHours(23, 59, 59, 999);
 
     // Get all staff for lookup
-    const allCapsters = await prisma.capsterMaster.findMany();
-    const allKasirs = await prisma.cashierMaster.findMany();
+    const allCapsters = await prisma.capsterMaster.findMany({ select: { id: true, name: true } });
+    const allKasirs = await prisma.cashierMaster.findMany({ select: { id: true, name: true } });
     const allStaff = [...allCapsters, ...allKasirs];
 
     // Get completed visits with service transactions

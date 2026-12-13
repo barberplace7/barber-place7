@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prismaClient';
 
-const prisma = new PrismaClient();
 
 export async function GET(request: NextRequest) {
   try {
@@ -142,8 +141,8 @@ export async function GET(request: NextRequest) {
     const netCash = cashTotal - totalExpenses - totalKasbon; // Expenses and kasbon reduce cash
 
     // Get all staff for lookup (same approach as admin)
-    const allCapsters = await prisma.capsterMaster.findMany();
-    const allKasirs = await prisma.cashierMaster.findMany();
+    const allCapsters = await prisma.capsterMaster.findMany({ select: { id: true, name: true } });
+    const allKasirs = await prisma.cashierMaster.findMany({ select: { id: true, name: true } });
     const allStaff = [...allCapsters, ...allKasirs];
 
     const visitsWithPayment = visits.map(visit => {

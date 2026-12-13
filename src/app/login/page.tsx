@@ -2,6 +2,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
+const SERVICE_UNAVAILABLE_TITLE = 'Service Unavailable (503)';
+const SERVICE_UNAVAILABLE_MESSAGE =
+  'The server could not establish a connection to the database.\nThe service is temporarily unavailable. Please try again later.';
+const LOGIN_TIMEOUT_MS = 15000;
+
 interface Kasir {
   id: string;
   name: string;
@@ -18,6 +23,17 @@ export default function LoginPage() {
   const [isStartingSession, setIsStartingSession] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorTitle, setErrorTitle] = useState('Login Gagal');
+
+  const showError = (title: string, message: string) => {
+    setErrorTitle(title);
+    setErrorMessage(message);
+    setShowErrorModal(true);
+  };
+
+  const showServiceUnavailable = () => {
+    showError(SERVICE_UNAVAILABLE_TITLE, SERVICE_UNAVAILABLE_MESSAGE);
+  };
 
   const fetchKasirList = async () => {
     try {
@@ -37,17 +53,25 @@ export default function LoginPage() {
     e.preventDefault();
     if (isLoading) return; // Prevent double click
     setIsLoading(true);
-    
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), LOGIN_TIMEOUT_MS);
+
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username, password }),
+        signal: controller.signal
       });
       
       if (response.status === 401) {
-        setErrorMessage('Username atau password salah. Silakan coba lagi.');
-        setShowErrorModal(true);
+        showError('Login Gagal', 'Username atau password salah. Silakan coba lagi.');
+        return;
+      }
+
+      if (response.status >= 500) {
+        showServiceUnavailable();
         return;
       }
       
@@ -63,13 +87,13 @@ export default function LoginPage() {
           await fetchKasirList();
         }
       } else {
-        setErrorMessage(data.error || 'Login gagal. Silakan coba lagi.');
-        setShowErrorModal(true);
+        showError('Login Gagal', data.error || 'Login gagal. Silakan coba lagi.');
       }
     } catch (error) {
-      setErrorMessage('Terjadi kesalahan jaringan. Silakan coba lagi.');
-      setShowErrorModal(true);
+      // Timeout, unreachable server, or a non-JSON error page
+      showServiceUnavailable();
     } finally {
+      clearTimeout(timeoutId);
       setIsLoading(false);
     }
   };
@@ -202,6 +226,9 @@ export default function LoginPage() {
                         
                         if (response.ok) {
                           window.location.href = '/kasir';
+                        } else if (response.status >= 500) {
+                          showServiceUnavailable();
+                          setIsStartingSession(false);
                         } else {
                           alert('Gagal memulai sesi');
                           setIsStartingSession(false);
@@ -241,8 +268,8 @@ export default function LoginPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
                 </svg>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Login Gagal</h3>
-              <p className="text-gray-600 mb-6">{errorMessage}</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{errorTitle}</h3>
+              <p className="text-gray-600 mb-6 whitespace-pre-line">{errorMessage}</p>
               <button
                 onClick={() => setShowErrorModal(false)}
                 className="w-full bg-red-600 text-white py-2.5 px-4 rounded-lg font-medium hover:bg-red-700 transition-colors"

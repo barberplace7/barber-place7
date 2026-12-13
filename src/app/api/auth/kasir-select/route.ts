@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SignJWT } from 'jose';
+import { MAINTENANCE_MODE, MAINTENANCE_RESPONSE } from '@/lib/maintenance';
 
 export async function POST(request: NextRequest) {
+  if (MAINTENANCE_MODE) {
+    return NextResponse.json(MAINTENANCE_RESPONSE, { status: 503 });
+  }
+
   try {
     const { kasirId, branchData } = await request.json();
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
+import { MAINTENANCE_MODE } from '@/lib/maintenance';
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -11,6 +12,13 @@ export async function middleware(request: NextRequest) {
   
   if (!isProtectedRoute) {
     return NextResponse.next();
+  }
+
+  // Maintenance: send everyone (including existing sessions) back to login
+  if (MAINTENANCE_MODE) {
+    const response = NextResponse.redirect(new URL('/login', request.url));
+    response.cookies.delete('session');
+    return response;
   }
   
   // Get session cookie
